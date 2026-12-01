@@ -150,7 +150,7 @@
     "response_types": [
      "code"
     ],
-    "client_id_issued_at": 1796138108
+    "client_id_issued_at": 1796138450
    }
   }
  },
@@ -160,7 +160,7 @@
   "explain": "Claude opens this page in a browser. It carries a PKCE challenge: a hash of a secret only Claude knows. The person types a name, picks designer, homeowner or seller, and presses Allow.",
   "request": {
    "method": "GET",
-   "url": "https://iaos21-furnish.vercel.app/oauth/authorize?response_type=code&client_id=fur.eyJuIjoiQ2…(signed)&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback&code_challenge=NWhF1pKN3qb9qBad0A5iy6x_J29rsidOaJF5h8RWKpE&code_challenge_method=S256&state=st_4f2a&scope=catalog%3Aread+projects%3Aread+projects%3Awrite&resource=https%3A%2F%2Fiaos21-furnish.vercel.app%2Fmcp"
+   "url": "https://iaos21-furnish.vercel.app/oauth/authorize?response_type=code&client_id=fur.eyJuIjoiQ2…(signed)&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback&code_challenge=9teFwiZ4vUuOo6wLV7r_Ysl2tc7ziwSzgka6pFbY9zo&code_challenge_method=S256&state=st_4f2a&scope=catalog%3Aread+projects%3Aread+projects%3Awrite&resource=https%3A%2F%2Fiaos21-furnish.vercel.app%2Fmcp"
   },
   "response": {
    "status": 200,
@@ -200,7 +200,7 @@
    "headers": {
     "content-type": "application/x-www-form-urlencoded"
    },
-   "body": "grant_type=authorization_code&code=fur.eyJjaWQiOi…(signed)&code_verifier=2rgG_3Rbzna9QYOXn2z7sIxkGCtMQfAqOUm7EJ2AoJE&client_id=fur.eyJuIjoiQ2…(signed)&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback"
+   "body": "grant_type=authorization_code&code=fur.eyJjaWQiOi…(signed)&code_verifier=2zGzgUs7Is0euSjHgPpnBK1ReWjyNgM9XK6ZfdVAbXQ&client_id=fur.eyJuIjoiQ2…(signed)&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback"
   },
   "response": {
    "status": 200,

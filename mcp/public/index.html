@@ -129,8 +129,12 @@ body:not([data-tab=start]) header.band{padding-bottom:14px}
       <h2>Try it in your assistant</h2>
       <p class="muted" style="margin-top:8px">Add this address as a custom connector. You sign in on a Furnish page with a name and a role; no password, no email.</p>
       <div class="endpoint"><code id="ep">https://iaos21-furnish.vercel.app/mcp</code><button class="btn" data-copy="#ep">Copy</button></div>
-      <h3 style="margin-top:18px">Claude</h3>
-      <ol class="steps"><li>Settings → Connectors → Add custom connector.</li><li>Name it Furnish, paste the address, Add.</li><li>Connect, sign in, Allow. Then ask away.</li></ol>
+      <h3 style="margin-top:18px">Claude (web or desktop app)</h3>
+      <ol class="steps"><li>Open Customize → Connectors, then Add custom connector.</li><li>Name it Furnish, paste the address, Add.</li><li>Press Connect, sign in on the Furnish page, Allow. Then ask away.</li></ol>
+      <p class="muted sm" style="margin-top:6px">Free plans allow one custom connector. On Team and Enterprise an owner adds it under Organization settings first.</p>
+      <h3 style="margin-top:14px">Claude Code</h3>
+      <div class="codewrap" style="margin-top:6px"><pre id="cc">claude mcp add --transport http furnish https://iaos21-furnish.vercel.app/mcp</pre><button class="copy" data-copy="#cc">Copy</button></div>
+      <p class="muted sm" style="margin-top:6px">Then type /mcp in Claude Code, pick furnish and sign in.</p>
       <h3 style="margin-top:14px">ChatGPT</h3>
       <ol class="steps"><li>Settings → Apps → Advanced settings → turn on Developer mode.</li><li>Create an app with the address and OAuth.</li><li>In a chat, pick Furnish from the tools menu.</li></ol>
       <p class="note" style="margin-top:14px">Every gallery, maker and piece is fictional and generated. Prices, exchange rates and shipping are demo estimates.</p>
@@ -245,14 +249,14 @@ body:not([data-tab=start]) header.band{padding-bottom:14px}
 </div></section>
 </main>
 
-<footer class="band"><div class="wrap">A practice build by iAOS21. Not affiliated with any furniture platform. The catalogue is generated and fictional. MCP endpoint: <code>/mcp</code> · catalogue service: <a href="https://furnish-catalog.vercel.app/v1">furnish-catalog.vercel.app/v1</a></div></footer>
+<footer class="band"><div class="wrap">A practice build by iAOS21. Not affiliated with any furniture platform. The catalogue is generated and fictional. MCP endpoint: <code>/mcp</code> · browse the catalogue: <a href="https://furnish-catalog.vercel.app/">furnish-catalog.vercel.app</a> · code: <a href="https://github.com/OS2177/furnish-mcp">github.com/OS2177/furnish-mcp</a></div></footer>
 
 <script>
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)]
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('furnish.' + k)) ?? d } catch { return d } }, set: (k, v) => localStorage.setItem('furnish.' + k, JSON.stringify(v)) }
 const ORIGIN = location.hostname === 'localhost' ? location.origin : 'https://iaos21-furnish.vercel.app'
-$('#ep').textContent = ORIGIN + '/mcp'
+$('#ep').textContent = ORIGIN + '/mcp'; $('#cc').textContent = 'claude mcp add --transport http furnish ' + ORIGIN + '/mcp'
 
 // ── tabs ───────────────────────────────────────────────────────────────────
 function show() {

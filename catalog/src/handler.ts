@@ -6,6 +6,7 @@ import { search, piece, seller, sellers, fx, withSeller, CATEGORIES, pieces, typ
 import { svg } from '../lib/images.ts'
 import * as db from '../lib/db.ts'
 import { applyOps, ChangeError, type Op } from '../lib/changes.ts'
+import { HOME_HTML } from './home.ts'
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', ...headers } })
@@ -44,6 +45,9 @@ async function route(req: Request): Promise<Response> {
   const m = req.method
 
   if (m === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PATCH,DELETE' } })
+
+  // people opening the catalogue in a browser get a page to browse; machines get JSON
+  if (u.searchParams.get('home') && m === 'GET' && (req.headers.get('accept') ?? '').includes('text/html')) return new Response(HOME_HTML, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } })
 
   // ── public reads ──────────────────────────────────────────────────────────
   if (!a && m === 'GET') return json({ service: 'furnish-catalog', pieces: pieces.length, sellers: sellers.length, endpoints: ['GET /v1/pieces', 'GET /v1/pieces/:id', 'GET /v1/categories', 'GET /v1/sellers', 'GET /v1/sellers/:id', 'GET /v1/fx', 'GET /v1/images/:id/:view.svg', 'POST /v1/accounts*', 'GET /v1/accounts/:id*', 'GET|POST /v1/projects*', 'GET|PATCH|DELETE /v1/projects/:id*', 'POST /v1/projects/:id/changes*'], note: '* needs x-service-key; project routes also need x-account-id' })

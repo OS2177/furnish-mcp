@@ -4,7 +4,7 @@ A remote MCP server that lets an AI assistant help someone furnish a room from s
 
 - **MCP server:** https://iaos21-furnish.vercel.app/mcp (OAuth sign-in, demo accounts)
 - **Guide (mentor mode):** https://iaos21-furnish.vercel.app/
-- **Catalogue service:** https://furnish-catalog.vercel.app/v1
+- **Catalogue:** https://furnish-catalog.vercel.app (browse) and /v1 (API)
 
 Every gallery, maker and piece is fictional and generated. Prices, exchange rates and shipping are demo estimates.
 

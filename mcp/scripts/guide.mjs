@@ -18,6 +18,7 @@ const FILES = [
   ['mcp', 'src/catalog.ts', 'The only door to data: HTTP calls to the catalogue service.'],
   ['mcp', 'src/widget/widget.html', 'The in-chat view: cards and a project board.'],
   ['mcp', 'test/e2e.test.ts', 'End to end: connect like Claude does, then use every tool.'],
+  ['catalog', 'src/home.ts', 'The catalogue’s page for people, at its root address.'],
   ['catalog', 'src/handler.ts', 'The mock backend: a plain REST API, on its own deployment.'],
   ['catalog', 'lib/catalog.ts', 'Filtering, sorting, paging and facets over the listings.'],
   ['catalog', 'lib/changes.ts', 'Applies a batch of project changes, all or nothing.'],
