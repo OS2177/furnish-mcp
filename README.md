@@ -1,9 +1,8 @@
 # Furnish
 
-A remote MCP server that lets an AI assistant help someone furnish a room from start to finish, plus the mock catalogue it runs on, plus a guide to how it is built.
+A remote MCP server that lets an AI assistant help someone furnish a room from start to finish, plus the mock catalogue it runs on.
 
 - **MCP server:** https://iaos21-furnish.vercel.app/mcp (OAuth sign-in, demo accounts)
-- **Guide (mentor mode):** https://iaos21-furnish.vercel.app/
 - **Catalogue:** https://furnish-catalog.vercel.app (browse) and /v1 (API)
 
 Every gallery, maker and piece is fictional and generated. Prices, exchange rates and shipping are demo estimates.

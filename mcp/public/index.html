@@ -87,7 +87,7 @@ details.tool summary b{font:700 15px "JetBrains Mono",monospace}details.tool .bo
 .files h4{margin:12px 10px 2px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .src{counter-reset:ln}.src .l{display:block;padding-left:3.4em;text-indent:-3.4em}.src .l::before{counter-increment:ln;content:counter(ln);display:inline-block;width:2.6em;margin-right:.8em;text-align:right;color:#59636e}
 .src .c{color:#8b9cad;font-style:italic}.src .s{color:#a5d6a7}.src .kw{color:#c792ea}
-/* decisions, build, interview */
+/* decisions, build */
 .dec{display:grid;gap:14px}.dec .card{padding:18px 20px;display:grid;gap:8px}.dec .chosen{font-weight:700}
 .build{display:grid;gap:12px}
 .bstep{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:16px 18px}
@@ -118,7 +118,7 @@ body:not([data-tab=start]) header.band{padding-bottom:14px}
 </div></header>
 
 <nav class="nav" aria-label="Sections"><div class="tabs" id="tabs">
-  <a href="#start">Start</a><a href="#map">The map</a><a href="#trace">Trace a request</a><a href="#lab">Tool lab</a><a href="#tools">The tools</a><a href="#code">The code</a><a href="#decisions">Decisions</a><a href="#build">Build it yourself</a><a href="#interview">Interview</a>
+  <a href="#start">Start</a><a href="#map">The map</a><a href="#trace">Trace a request</a><a href="#lab">Tool lab</a><a href="#tools">The tools</a><a href="#code">The code</a><a href="#decisions">Decisions</a><a href="#build">Build it yourself</a>
 </div></nav>
 
 <main>
@@ -242,11 +242,6 @@ body:not([data-tab=start]) header.band{padding-bottom:14px}
   <div class="build" id="steps"></div>
 </div></section>
 
-<!-- INTERVIEW -->
-<section data-view="interview" class="band"><div class="wrap">
-  <div class="intro"><div><h2>Interview mode</h2><p>Answer out loud, as if to the founders, before you open the points. Rate yourself honestly; the shaky ones are tomorrow’s study.</p></div><span class="pill" id="iprog"></span></div>
-  <div class="build" id="qs"></div>
-</div></section>
 </main>
 
 <footer class="band"><div class="wrap">A practice build by iAOS21. Not affiliated with any furniture platform. The catalogue is generated and fictional. MCP endpoint: <code>/mcp</code> · browse the catalogue: <a href="https://furnish-catalog.vercel.app/">furnish-catalog.vercel.app</a> · code: <a href="https://github.com/OS2177/furnish-mcp">github.com/OS2177/furnish-mcp</a></div></footer>
@@ -441,26 +436,6 @@ function renderSteps() {
 renderSteps()
 $('#steps').addEventListener('change', (e) => { const c = e.target.closest('[data-s]'); if (c) { done[c.dataset.s] = c.checked; store.set('steps', done); renderSteps() } })
 
-// ── interview ──────────────────────────────────────────────────────────────
-const QS = [
-  ['How would you design a tool for “walnut sideboard under 180 cm wide for under $4,000”?', ['one job-shaped tool, structured parameters', 'vocabulary in code: credenza, inches, veneer', 'hard limits, available by default, small pages', 'compact rows with ids; pictures to the widget', 'near misses instead of silent relaxing']],
-  ['Walk me through how Claude connects to a remote MCP server with OAuth.', ['401 with resource_metadata', 'protected-resource and authorization-server metadata', 'dynamic registration or a metadata URL', 'authorize with PKCE, consent, code', 'token bound to the resource; refresh rotates']],
-  ['How do you keep responses inside an LLM’s context window?', ['default limit with a total and a cursor', 'compact rows, one shape everywhere', 'details on request (get_pieces)', 'big things in _meta or resources', 'measure it: tokens per call']],
-  ['A designer says “swap the sideboard and move the rug to the bedroom”. What happens?', ['one update_project call with two changes', 'validated together, applied in memory', 'one conditional write', 'any bad change: nothing saved, a clear error', 'new totals back']],
-  ['How does the model choose between your tools?', ['names and descriptions are the interface', 'each description says when to use another tool', 'one worked example in the description', 'server instructions describe the flow', 'test with real prompts on each host']],
-  ['What changes when you connect to our real backend?', ['the catalogue client file', 'service auth between the two', 'real pagination and errors mapped', 'login page replaced by yours', 'the mock stays as a test double']],
-  ['What would you build in week one, and what by week six?', ['week 1: search on a mock, remote, in Claude', 'then OAuth and projects', 'widgets, costs, images', 'evals on tool choice', 'directory listings, monitoring, launch']],
-  ['How would you test this?', ['end to end like a real client', 'error paths and permissions', 'batch atomicity and token replay', 'evals: prompts to expected tool calls', 'run against production after each deploy']],
-  ['What are the security risks of an MCP server like this?', ['tokens bound to one resource', 'scopes per tool, least privilege', 'the account fixed per request', 'prompt injection through listing text', 'no secrets in responses, sandboxed widget']],
-  ['Why stateless, and what does it cost you?', ['any instance answers any request', 'no session store, scales by itself', 'signed tokens need no lookups', 'cannot revoke an access token early', 'short access lifetime as the trade']],
-]
-const rated = store.get('rated', {})
-function renderQs() {
-  $('#qs').innerHTML = QS.map(([q, pts], i) => `<div class="card q"><h3>${i + 1}. ${esc(q)}</h3><details><summary class="muted sm" style="cursor:pointer">Show the points</summary><ul class="sm" style="margin:8px 0 0;padding-left:20px;line-height:1.7">${pts.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></details><div class="rate">${['shaky', 'okay', 'solid'].map((r) => `<button data-q="${i}" data-r="${r}" aria-pressed="${rated[i] === r}">${r}</button>`).join('')}</div></div>`).join('')
-  const n = Object.values(rated); $('#iprog').textContent = `${n.filter((x) => x === 'solid').length} solid · ${n.filter((x) => x === 'shaky').length} shaky`
-}
-renderQs()
-$('#qs').addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (b) { rated[b.dataset.q] = b.dataset.r; store.set('rated', rated); renderQs() } })
 </script>
 </body>
 </html>

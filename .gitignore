@@ -5,3 +5,4 @@ catalog/api/*.mjs
 mcp/api/*.mjs
 mcp/public/source.json
 mcp/src/widget/html.ts
+private/
