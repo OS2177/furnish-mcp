@@ -1,0 +1,23 @@
+{
+  "name": "furnish-catalog",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mock furniture catalogue service: listings from fictional galleries, studios and makers, plus accounts and projects.",
+  "scripts": {
+    "generate": "node scripts/generate.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "bundle": "node scripts/bundle.mjs",
+    "deploy": "node scripts/bundle.mjs && npx vercel deploy --prod --yes"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  }
+}

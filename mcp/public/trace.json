@@ -1,0 +1,547 @@
+[
+ {
+  "layer": "connection",
+  "title": "The assistant knocks without a token",
+  "explain": "Claude adds the URL and tries /mcp. There is no token yet, so the server answers 401 and says where to read how to get one.",
+  "request": {
+   "method": "POST",
+   "url": "https://iaos21-furnish.vercel.app/mcp",
+   "headers": {
+    "content-type": "application/json",
+    "accept": "application/json, text/event-stream"
+   },
+   "body": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "claude-ai",
+      "version": "1.0"
+     }
+    }
+   }
+  },
+  "response": {
+   "status": 401,
+   "headers": {
+    "www-authenticate": "Bearer resource_metadata=\"https://iaos21-furnish.vercel.app/.well-known/oauth-protected-resource/mcp\", scope=\"catalog:read projects:read projects:write\"",
+    "content-type": "application/json"
+   },
+   "body": {
+    "error": "unauthorized",
+    "error_description": "Connect Furnish and sign in to get a token."
+   }
+  }
+ },
+ {
+  "layer": "oauth",
+  "title": "Who guards this server?",
+  "explain": "Protected-resource metadata (RFC 9728). It names the resource, the scopes and the authorization server.",
+  "request": {
+   "method": "GET",
+   "url": "https://iaos21-furnish.vercel.app/.well-known/oauth-protected-resource/mcp"
+  },
+  "response": {
+   "status": 200,
+   "headers": {
+    "content-type": "application/json"
+   },
+   "body": {
+    "resource": "https://iaos21-furnish.vercel.app/mcp",
+    "authorization_servers": [
+     "https://iaos21-furnish.vercel.app"
+    ],
+    "scopes_supported": [
+     "catalog:read",
+     "projects:read",
+     "projects:write"
+    ],
+    "bearer_methods_supported": [
+     "header"
+    ],
+    "resource_name": "Furnish",
+    "resource_documentation": "https://iaos21-furnish.vercel.app/"
+   }
+  }
+ },
+ {
+  "layer": "oauth",
+  "title": "How do I get a token?",
+  "explain": "Authorization-server metadata (RFC 8414): where to register, where to send the person, where to trade the code. S256 PKCE only.",
+  "request": {
+   "method": "GET",
+   "url": "https://iaos21-furnish.vercel.app/.well-known/oauth-authorization-server"
+  },
+  "response": {
+   "status": 200,
+   "headers": {
+    "content-type": "application/json"
+   },
+   "body": {
+    "issuer": "https://iaos21-furnish.vercel.app",
+    "authorization_endpoint": "https://iaos21-furnish.vercel.app/oauth/authorize",
+    "token_endpoint": "https://iaos21-furnish.vercel.app/oauth/token",
+    "registration_endpoint": "https://iaos21-furnish.vercel.app/oauth/register",
+    "revocation_endpoint": "https://iaos21-furnish.vercel.app/oauth/revoke",
+    "response_types_supported": [
+     "code"
+    ],
+    "grant_types_supported": [
+     "authorization_code",
+     "refresh_token"
+    ],
+    "code_challenge_methods_supported": [
+     "S256"
+    ],
+    "token_endpoint_auth_methods_supported": [
+     "none"
+    ],
+    "scopes_supported": [
+     "catalog:read",
+     "projects:read",
+     "projects:write"
+    ],
+    "client_id_metadata_document_supported": true,
+    "service_documentation": "https://iaos21-furnish.vercel.app/"
+   }
+  }
+ },
+ {
+  "layer": "oauth",
+  "title": "The assistant registers itself",
+  "explain": "Dynamic client registration (RFC 7591). No one had to create an app by hand. The client id is a signed note of its name and return address, so registration needs no database.",
+  "request": {
+   "method": "POST",
+   "url": "https://iaos21-furnish.vercel.app/oauth/register",
+   "headers": {
+    "content-type": "application/json"
+   },
+   "body": {
+    "client_name": "Claude",
+    "redirect_uris": [
+     "https://claude.ai/api/mcp/auth_callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+     "authorization_code",
+     "refresh_token"
+    ]
+   }
+  },
+  "response": {
+   "status": 201,
+   "headers": {
+    "content-type": "application/json"
+   },
+   "body": {
+    "client_id": "fur.eyJuIjoiQ2…(signed)",
+    "client_name": "Claude",
+    "redirect_uris": [
+     "https://claude.ai/api/mcp/auth_callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+     "authorization_code",
+     "refresh_token"
+    ],
+    "response_types": [
+     "code"
+    ],
+    "client_id_issued_at": 1796138108
+   }
+  }
+ },
+ {
+  "layer": "oauth",
+  "title": "The person signs in and allows",
+  "explain": "Claude opens this page in a browser. It carries a PKCE challenge: a hash of a secret only Claude knows. The person types a name, picks designer, homeowner or seller, and presses Allow.",
+  "request": {
+   "method": "GET",
+   "url": "https://iaos21-furnish.vercel.app/oauth/authorize?response_type=code&client_id=fur.eyJuIjoiQ2…(signed)&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback&code_challenge=NWhF1pKN3qb9qBad0A5iy6x_J29rsidOaJF5h8RWKpE&code_challenge_method=S256&state=st_4f2a&scope=catalog%3Aread+projects%3Aread+projects%3Awrite&resource=https%3A%2F%2Fiaos21-furnish.vercel.app%2Fmcp"
+  },
+  "response": {
+   "status": 200,
+   "headers": {
+    "content-type": "text/html"
+   },
+   "body": "The sign-in page: \"Claude wants to use your Furnish account\", what it may do, name, role, Allow."
+  }
+ },
+ {
+  "layer": "oauth",
+  "title": "Allowed: back to the assistant with a code",
+  "explain": "A one-time code goes back to Claude’s return address, with the same state so Claude knows it is its own request. The code lives five minutes and works once.",
+  "request": {
+   "method": "POST",
+   "url": "https://iaos21-furnish.vercel.app/oauth/authorize",
+   "headers": {
+    "content-type": "application/x-www-form-urlencoded"
+   },
+   "body": "request=fur.eyJjaWQiOi…(signed)&mode=new&name=Trace+Designer&role=designer&decision=allow"
+  },
+  "response": {
+   "status": 302,
+   "headers": {
+    "location": "https://claude.ai/api/mcp/auth_callback?state=st_4f2a&iss=https%3A%2F%2Fiaos21-furnish.vercel.app&code=fur.eyJjaWQiOi…(signed)"
+   },
+   "body": ""
+  }
+ },
+ {
+  "layer": "oauth",
+  "title": "Code plus secret becomes a token",
+  "explain": "Claude sends the code and the PKCE secret. The server hashes the secret and checks it against the challenge from step 5, so a stolen code alone is useless. Out comes an access token bound to /mcp for one hour, and a refresh token that works once.",
+  "request": {
+   "method": "POST",
+   "url": "https://iaos21-furnish.vercel.app/oauth/token",
+   "headers": {
+    "content-type": "application/x-www-form-urlencoded"
+   },
+   "body": "grant_type=authorization_code&code=fur.eyJjaWQiOi…(signed)&code_verifier=2rgG_3Rbzna9QYOXn2z7sIxkGCtMQfAqOUm7EJ2AoJE&client_id=fur.eyJuIjoiQ2…(signed)&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback"
+  },
+  "response": {
+   "status": 200,
+   "headers": {
+    "content-type": "application/json"
+   },
+   "body": {
+    "access_token": "fur.eyJzdWIiOi…(signed)",
+    "token_type": "Bearer",
+    "expires_in": 3600,
+    "refresh_token": "fur.eyJzdWIiOi…(signed)",
+    "scope": "catalog:read projects:read projects:write"
+   }
+  }
+ },
+ {
+  "layer": "connection",
+  "title": "Hello, with a token",
+  "explain": "JSON-RPC 2.0 over HTTP. initialize agrees a protocol version and hands over the server’s instructions, which the model reads once per conversation.",
+  "request": {
+   "method": "POST",
+   "url": "https://iaos21-furnish.vercel.app/mcp",
+   "headers": {
+    "content-type": "application/json",
+    "accept": "application/json, text/event-stream",
+    "authorization": "Bearer fur.eyJzdWIiOi…(signed)"
+   },
+   "body": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {},
+     "clientInfo": {
+      "name": "claude-ai",
+      "version": "1.0"
+     }
+    }
+   }
+  },
+  "response": {
+   "status": 200,
+   "headers": {
+    "content-type": "text/event-stream"
+   },
+   "body": {
+    "result": {
+     "protocolVersion": "2025-06-18",
+     "capabilities": {
+      "tools": {
+       "listChanged": true
+      },
+      "resources": {
+       "listChanged": true
+      },
+      "prompts": {
+       "listChanged": true
+      }
+     },
+     "serverInfo": {
+      "name": "furnish",
+      "title": "Furnish",
+      "version": "1.0.0",
+      "websiteUrl": "https://iaos21-furnish.vercel.app"
+     },
+     "instructions": "Furnish searches furniture, lighting and rugs listed by independent galleries, studios and makers, and keeps the user’s projects. Typical flow: shortlist_for_room for a brief, or search_pieces for one piece; get_pieces or compare_pieces to decide; update_project to save; project_cost for totals; get_moodboard for pictures. Filters are hard limits. Never present a near miss as a match; offer it and say what it misses by. Prices may be listed in other currencies; results show the listing price and the converted one. Rates and shipping are estimates. Pieces are identified by ids like pc_0123 and projects by prj_... ids or by name. Use ids from results; never invent them. This is a demonstration catalogue: every gallery, maker and piece is fictional."
+    },
+    "jsonrpc": "2.0",
+    "id": 1
+   }
+  }
+ },
+ {
+  "layer": "tools",
+  "title": "What can you do?",
+  "explain": "tools/list returns every tool’s name, description and input schema. This is all the model knows about Furnish, so the words matter as much as the code. Trimmed here to one tool.",
+  "request": {
+   "method": "POST",
+   "url": "https://iaos21-furnish.vercel.app/mcp",
+   "headers": {
+    "content-type": "application/json",
+    "accept": "application/json, text/event-stream",
+    "authorization": "Bearer fur.eyJzdWIiOi…(signed)",
+    "mcp-protocol-version": "2025-06-18"
+   },
+   "body": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/list"
+   }
+  },
+  "response": {
+   "status": 200,
+   "headers": {
+    "content-type": "text/event-stream"
+   },
+   "body": {
+    "result": {
+     "tools": [
+      {
+       "name": "search_pieces",
+       "title": "Search pieces",
+       "description": "Find furniture, lighting and rugs from independent galleries, studios and makers that meet exact requirements. Use it for any concrete request, e.g. \"walnut sideboard under 180 cm wide for under $4,000\" becomes category \"sideboard\", materials [\"walnut\"], width {max: 180}, price {max: 4000}, currency \"USD\". Every filter is a hard limit the catalogue enforces, so results always fit. Defaults: only pieces available now or made to order, best match first, 6 results. If fewer than 3 fit, the answer includes near_misses: which single limit to loosen and how many pieces that adds. Offer those to the user; do not loosen limits yourself. For a whole room from a brief, use shortlist_for_room instead. For full specs and pictures of a result, use get_pieces.",
+       "inputSchema": "(full JSON Schema, see Tools tab)",
+       "annotations": {
+        "title": "Search pieces",
+        "readOnlyHint": true,
+        "openWorldHint": false
+       },
+       "_meta": {
+        "ui": {
+         "resourceUri": "ui://furnish/board-v1.html"
+        },
+        "openai/outputTemplate": "ui://furnish/board-v1.html",
+        "openai/widgetAccessible": true,
+        "openai/toolInvocation/invoking": "Search pieces…",
+        "openai/toolInvocation/invoked": "Search pieces",
+        "ui/resourceUri": "ui://furnish/board-v1.html"
+       }
+      }
+     ],
+     "…": "8 more tools"
+    },
+    "jsonrpc": "2.0",
+    "id": 2
+   }
+  }
+ },
+ {
+  "layer": "assistant",
+  "title": "The model picks a tool and fills it in",
+  "explain": "The designer said: \"Find me a walnut sideboard under 180 cm wide for under $4,000.\" The model matches that to search_pieces from its description and fills the schema. Nothing here is code; it is the model reading.",
+  "request": {
+   "said": "Find me a walnut sideboard under 180 cm wide for under $4,000."
+  },
+  "response": {
+   "tool": "search_pieces",
+   "arguments": {
+    "category": "sideboard",
+    "materials": [
+     "walnut"
+    ],
+    "width": {
+     "max": 180
+    },
+    "price": {
+     "max": 4000
+    },
+    "currency": "USD"
+   }
+  }
+ },
+ {
+  "layer": "catalog",
+  "title": "Behind the tool: one plain backend call",
+  "explain": "The tool turns the designer’s words into exact parameters and asks the catalogue service. The backend answers in full, verbose records: here about 2,800 tokens for six pieces.",
+  "request": {
+   "method": "GET",
+   "url": "https://furnish-catalog.vercel.app/v1/pieces?category=sideboard&material=walnut&width_max=180&price_max=4000&currency=USD&availability=in_stock,made_to_order&sort=relevance&limit=6"
+  },
+  "response": {
+   "status": 200,
+   "headers": {
+    "content-type": "application/json"
+   },
+   "body": {
+    "total": 6,
+    "items": [
+     {
+      "id": "pc_0043",
+      "title": "Loam Sideboard 170",
+      "category": "sideboard",
+      "category_synonyms": [
+       "credenza",
+       "buffet",
+       "sideboard cabinet"
+      ],
+      "designer": "Collective Ash",
+      "seller_id": "sel_054",
+      "year": 2022,
+      "period": "contemporary",
+      "styles": [
+       "wabi-sabi"
+      ],
+      "materials": [
+       {
+        "name": "walnut",
+        "family": "wood",
+        "construction": "veneer",
+        "finish": "natural"
+       }
+      ],
+      "dimensions_cm": {
+       "width": 170,
+       "depth": 41,
+       "height": 77
+      },
+      "weight_kg": 13,
+      "price": {
+       "amount": 3260,
+       "currency": "EUR",
+       "price_on_request": false
+      },
+      "availability": "in_stock",
+      "quantity": 8,
+      "lead_time_weeks": null,
+      "condition": "new",
+      "description": "Sideboard made in small runs in walnut veneer. By Collective Ash, wabi-sabi in feel.",
+      "listed_at": "2026-11-13",
+      "seller": {
+       "id": "sel_054",
+       "name": "Atelier Brisk",
+       "kind": "studio",
+       "city": "Lisbon",
+       "country": "PT",
+       "currency": "EUR",
+       "ships_to": [
+        "europe",
+        "north_america"
+       ],
+       "verified": true
+      },
+      "images": [
+       {
+        "view": "front",
+        "url": "https://furnish-catalog.vercel.app/v1/images/pc_0043/front.svg",
+        "width": 2400,
+        "height": 1800
+       },
+       {
+        "view": "detail",
+        "url": "https://furnish-catalog.vercel.app/v1/images/pc_0043/detail.svg",
+        "width": 2400,
+        "height": 1800
+       },
+       {
+        "view": "room",
+        "url": "https://furnish-catalog.vercel.app/v1/images/pc_0043/room.svg",
+        "width": 2400,
+        "height": 1600
+       }
+      ]
+     },
+     "… 5 more full records"
+    ],
+    "facets": "(counts per category, material, period, availability, country)"
+   }
+  }
+ },
+ {
+  "layer": "tools",
+  "title": "What the model receives",
+  "explain": "The same six pieces, shaped: id first so the model can act on it, sizes and prices already converted, how each limit was understood, about 490 tokens. Pictures went into _meta for the widget, which the model does not pay for.",
+  "request": {
+   "method": "POST",
+   "url": "https://iaos21-furnish.vercel.app/mcp",
+   "headers": {
+    "content-type": "application/json",
+    "accept": "application/json, text/event-stream",
+    "authorization": "Bearer fur.eyJzdWIiOi…(signed)",
+    "mcp-protocol-version": "2025-06-18"
+   },
+   "body": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "method": "tools/call",
+    "params": {
+     "name": "search_pieces",
+     "arguments": {
+      "category": "sideboard",
+      "materials": [
+       "walnut"
+      ],
+      "width": {
+       "max": 180
+      },
+      "price": {
+       "max": 4000
+      },
+      "currency": "USD"
+     }
+    }
+   }
+  },
+  "response": {
+   "status": 200,
+   "headers": {
+    "content-type": "text/event-stream"
+   },
+   "body": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "(the same as structuredContent, as one JSON string)"
+      }
+     ],
+     "structuredContent": {
+      "summary": "6 pieces fit; showing 1–6.",
+      "understood_as": [
+       "category sideboard",
+       "material walnut (solid or veneer)",
+       "width ≤ 180 cm",
+       "price up to $4,000 (other currencies converted)",
+       "available now or made to order"
+      ],
+      "total": 6,
+      "results": [
+       {
+        "id": "pc_0043",
+        "title": "Loam Sideboard 170",
+        "maker": "Collective Ash",
+        "seller": "Atelier Brisk, Lisbon",
+        "size": "W 170 × D 41 × H 77 cm",
+        "material": "walnut veneer",
+        "period": "contemporary",
+        "price": "€3,260 (≈ $3,521)",
+        "availability": "in stock (8)"
+       },
+       "… 5 more rows"
+      ]
+     },
+     "_meta": {
+      "cards": "(image links and raw numbers for the widget)"
+     }
+    }
+   }
+  }
+ },
+ {
+  "layer": "widget",
+  "title": "The widget shows the cards",
+  "explain": "Because search_pieces names a ui:// resource, Claude loads the widget page in a sandboxed frame and posts it the result, including _meta. The Save button calls update_project through the host, with the same token.",
+  "request": {
+   "host": "ui/notifications/tool-result → widget"
+  },
+  "response": {
+   "shows": "six cards with drawn pictures, price, size and a Save button"
+  }
+ }
+]

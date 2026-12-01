@@ -1,0 +1,25 @@
+{
+  "name": "furnish-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Remote MCP server for furnishing a room: search, shortlists, projects, costs and mood boards, with OAuth and in-chat widgets.",
+  "scripts": {
+    "build": "node scripts/build.mjs && node scripts/guide.mjs && node scripts/bundle.mjs",
+    "dev": "node scripts/dev.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "deploy": "bash scripts/deploy.sh"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.0"
+  }
+}

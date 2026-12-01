@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- @guide:widget
+  The in-chat view. One small page, no framework, two ways to talk to its host:
+  - MCP Apps (Claude and others): JSON-RPC over postMessage. ui/initialize, then the host sends
+    ui/notifications/tool-result with the tool's result, including _meta the model never saw.
+  - ChatGPT: window.openai.toolOutput and toolResponseMetadata, and window.openai.callTool.
+  Buttons call tools back on the server, so "Save" here is the same update_project the model uses.
+@end -->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15181d);--ink:light-dark(#15181d,#eef1f5);--muted:light-dark(#6a7280,#9aa4b2);--soft:light-dark(#f4f2ee,#1d222a);--edge:light-dark(#e3e0da,#2c333d);--accent:light-dark(#15181d,#eef1f5)}
+*{box-sizing:border-box}html,body{margin:0;background:transparent;color:var(--ink);font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{padding:12px 2px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 4px 10px}
+.head h1{font-size:15px;font-weight:700;margin:0}
+.head span{color:var(--muted);font-size:13px}
+.row{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 4px 8px;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+.card{flex:0 0 220px;scroll-snap-align:start;background:var(--bg);border:1px solid var(--edge);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card.near{opacity:.75;border-style:dashed}
+.card img{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--soft);display:block}
+.card .b{padding:10px 12px 12px;display:flex;flex-direction:column;gap:3px;flex:1}
+.card h2{font-size:14px;margin:0;font-weight:700;line-height:1.25}
+.card .m{color:var(--muted);font-size:12.5px}
+.card .p{font-weight:700;font-size:15px;margin-top:4px}
+.card .a{font-size:12px;color:var(--muted)}
+.card .acts{display:flex;gap:6px;margin-top:auto;padding-top:8px}
+button{font:inherit;font-size:13px;font-weight:600;border-radius:9px;padding:7px 10px;border:1px solid var(--edge);background:var(--soft);color:var(--ink);cursor:pointer;min-height:34px}
+button.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+button:disabled{opacity:.55;cursor:default}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px;background:var(--soft);color:var(--muted);margin-bottom:2px}
+.bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden;margin:6px 4px 12px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.bar.over i{background:#d93025}
+.room{margin:6px 4px 14px}
+.room h3{font-size:13px;margin:0 0 6px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{border:1px solid var(--edge);border-radius:12px;overflow:hidden;background:var(--bg)}
+.tile img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block;background:var(--soft)}
+.tile div{padding:7px 9px;font-size:12.5px}
+.tile b{display:block;font-size:13px}
+.palette{display:flex;gap:6px;margin:4px 4px 12px}
+.palette i{width:28px;height:28px;border-radius:8px;border:1px solid var(--edge)}
+.proj{display:flex;gap:6px;align-items:center;margin:0 4px 10px;font-size:13px;color:var(--muted)}
+.proj input{font:inherit;font-size:13px;padding:6px 9px;border-radius:8px;border:1px solid var(--edge);background:var(--bg);color:var(--ink);flex:1;min-width:0}
+.toast{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);background:var(--accent);color:var(--bg);padding:7px 12px;border-radius:9px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.empty{color:var(--muted);padding:16px 4px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="empty">Loading…</div></div>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+  const app = document.getElementById('app')
+  // sandboxed frames often forbid storage, so every use is guarded
+  const remember = { get: (k) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch {} } }
+  let projectName = remember.get('furnish.project') || 'My project'
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  const money = (n, c) => n == null ? 'on request' : new Intl.NumberFormat('en-US', { style: 'currency', currency: c || 'USD', maximumFractionDigits: 0 }).format(n)
+  const toast = (t) => { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 2200) }
+
+  // ── host bridge: MCP Apps over postMessage, or ChatGPT's window.openai ──────
+  let seq = 0; const waiting = new Map()
+  const post = (msg) => window.parent.postMessage(msg, '*')
+  const request = (method, params) => new Promise((res, rej) => { const id = ++seq; waiting.set(id, { res, rej }); post({ jsonrpc: '2.0', id, method, params }); setTimeout(() => { if (waiting.has(id)) { waiting.delete(id); rej(new Error('timeout')) } }, 20000) })
+  const notify = (method, params) => post({ jsonrpc: '2.0', method, params })
+  const callTool = (name, args) => window.openai?.callTool ? window.openai.callTool(name, args) : request('tools/call', { name, arguments: args })
+  const say = (text) => window.openai?.sendFollowUpMessage ? window.openai.sendFollowUpMessage({ prompt: text }) : request('ui/message', { role: 'user', content: [{ type: 'text', text }] }).catch(() => {})
+
+  window.addEventListener('message', (e) => {
+    const m = e.data; if (!m || m.jsonrpc !== '2.0') return
+    if (m.id != null && waiting.has(m.id)) { const w = waiting.get(m.id); waiting.delete(m.id); m.error ? w.rej(new Error(m.error.message)) : w.res(m.result); return }
+    if (m.method === 'ui/notifications/tool-result') render(m.params)
+    if (m.method === 'ui/notifications/host-context-changed' && m.params?.theme) document.documentElement.style.colorScheme = m.params.theme
+  })
+  const resize = () => notify('ui/notifications/size-changed', { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight })
+  new ResizeObserver(resize).observe(document.body)
+
+  if (window.openai) {
+    const go = () => window.openai.toolOutput && render({ structuredContent: window.openai.toolOutput, _meta: window.openai.toolResponseMetadata })
+    window.addEventListener('openai:set_globals', go); go()
+  } else {
+    request('ui/initialize', { appInfo: { name: 'furnish-board', version: '1.0.0' }, appCapabilities: {}, protocolVersion: '2026-01-26' })
+      .then((r) => { if (r?.hostContext?.theme) document.documentElement.style.colorScheme = r.hostContext.theme; notify('ui/notifications/initialized', {}) })
+      .catch(() => {})
+  }
+
+  function render(result) {
+    const meta = result?._meta || {}
+    if (meta.items) return board(meta, result.structuredContent || {})
+    if (meta.cards) return strip(meta, result.structuredContent || {})
+    app.innerHTML = '<div class="empty">Nothing to show.</div>'
+  }
+
+  function strip(meta, sc) {
+    const near = (meta.near || []).filter((n) => !meta.cards.some((c) => c.id === n.id))
+    const setIds = new Set(meta.set || [])
+    const c = (x, isNear) => `<div class="card${isNear ? ' near' : ''}">
+      <img src="${esc(x.image)}" alt="${esc(x.title)}" loading="lazy">
+      <div class="b">${isNear ? '<span class="tag">near miss</span>' : setIds.has(x.id) ? '<span class="tag">in suggested set</span>' : ''}
+        <h2>${esc(x.title)}</h2><div class="m">${esc(x.size)}</div><div class="m">${esc(x.material)}</div>
+        <div class="p">${money(x.price_value, x.currency)}</div><div class="a">${esc(x.availability)} · ${esc(x.seller)}</div>
+        <div class="acts"><button class="primary" data-save="${esc(x.id)}">Save</button><button data-more="${esc(x.id)}">More</button></div></div></div>`
+    app.innerHTML = `<div class="head"><h1>${esc(meta.title || 'Results')}</h1><span>${esc(sc.summary || '')}</span></div>
+      <label class="proj">Save to <input id="proj" value="${esc(projectName)}" aria-label="Project name"></label>
+      <div class="row">${meta.cards.map((x) => c(x, false)).join('')}${near.map((x) => c(x, true)).join('')}</div>`
+    if (!meta.cards.length && !near.length) app.innerHTML += '<div class="empty">Nothing fits every limit.</div>'
+    document.getElementById('proj').addEventListener('change', (e) => { projectName = e.target.value.trim() || 'My project'; remember.set('furnish.project', projectName) })
+  }
+
+  function board(meta, sc) {
+    const p = meta.project || {}
+    const rooms = {}; for (const it of meta.items) (rooms[it.room || 'Pieces'] ??= []).push(it)
+    const total = meta.items.reduce((t, it) => t + (it.price_value || 0) * (it.quantity || 1), 0)
+    const pct = p.budget ? Math.min(100, (total / p.budget) * 100) : 0
+    app.innerHTML = `<div class="head"><h1>${esc(p.name || 'Project')}${p.client ? ' · ' + esc(p.client) : ''}</h1><span>${money(total, p.currency)}${p.budget ? ' of ' + money(p.budget, p.currency) : ''}</span></div>
+      ${p.budget ? `<div class="bar${total > p.budget ? ' over' : ''}"><i style="width:${pct}%"></i></div>` : ''}
+      ${meta.palette ? `<div class="palette">${meta.palette.map((c) => `<i title="${esc(c.material)}" style="background:${esc(c.hex)}"></i>`).join('')}</div>` : ''}
+      ${Object.entries(rooms).map(([r, list]) => `<div class="room"><h3>${esc(r)}</h3><div class="grid">${list.map((it) => `<div class="tile"><img src="${esc(it.room_image || it.image)}" alt="${esc(it.title)}" loading="lazy"><div><b>${esc(it.title)}${it.quantity > 1 ? ' ×' + it.quantity : ''}</b>${money(it.price_value, it.currency)} · ${esc(it.availability)}</div></div>`).join('')}</div></div>`).join('')}
+      ${meta.items.length ? '' : '<div class="empty">No pieces yet.</div>'}`
+  }
+
+  app.addEventListener('click', async (e) => {
+    const save = e.target.closest('[data-save]'), more = e.target.closest('[data-more]')
+    if (save) {
+      save.disabled = true; save.textContent = 'Saving…'
+      try {
+        const r = await callTool('update_project', { project: projectName, changes: [{ action: 'add', piece_id: save.dataset.save }] })
+        if (r?.isError) throw new Error(r.content?.[0]?.text || 'failed')
+        save.textContent = 'Saved'; toast(`Saved to ${projectName}`)
+      } catch (err) { save.disabled = false; save.textContent = 'Save'; toast(/sign in|scope|401/i.test(String(err)) ? 'Sign in to save' : 'Could not save') }
+    }
+    if (more) say(`Tell me more about ${more.dataset.more}`)
+  })
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+node_modules
+.vercel
+.env*
+catalog/api/*.mjs
+mcp/api/*.mjs
+mcp/public/source.json
+mcp/src/widget/html.ts

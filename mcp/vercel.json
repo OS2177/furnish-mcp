@@ -1,0 +1,36 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/mcp",
+      "destination": "/api/index?route=mcp"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "/api/index?route=prm"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/mcp",
+      "destination": "/api/index?route=prm"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "/api/index?route=asm"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server/mcp",
+      "destination": "/api/index?route=asm"
+    },
+    {
+      "source": "/oauth/:op(register|authorize|token|revoke)",
+      "destination": "/api/index?route=:op"
+    },
+    {
+      "source": "/api/preview",
+      "destination": "/api/index?route=preview"
+    }
+  ],
+  "buildCommand": "echo prebuilt locally",
+  "installCommand": "echo none"
+}

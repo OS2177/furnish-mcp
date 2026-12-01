@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Furnish · a remote MCP server for furnishing a room, and how it is built</title>
+<meta name="description" content="A working remote MCP server with OAuth and in-chat widgets for furniture sourcing, with an interactive guide to how every part of it is built.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Mentor mode: the build explains itself. Same atlas idea as the study guide, drawn from this server's real code. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--muted:light-dark(#5b6472,#9aa4b2);--card:light-dark(#ffffff,#161b22);--edge:light-dark(#d9dee5,#2d3540);--soft:light-dark(#f4f6f8,#141a22);--code:light-dark(#0f141a,#0a0d11);--codeink:#e6edf3;--person:#8b95a5;--assistant:#7c4dff;--connection:#00a5c8;--oauth:#e6007e;--tools:#2f6bff;--shape:#0f9d58;--widget:#f0a400;--catalog:#ff5a1f;--storage:#6b4430;--good:#0f9d58;--warn:#e08a00;--gap:#d93025}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0}html{scroll-padding-top:80px}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,36px) max(4vw,16px)}.wrap{max-width:1280px;margin:0 auto}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,4.2vw,50px);text-wrap:balance}h2{font-size:clamp(24px,2.6vw,32px)}h3{font-size:19px}
+p{margin:0}a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 32px;align-items:end}
+.lead{color:var(--muted);font-size:17px;max-width:68ch;margin-top:10px}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:var(--soft);border-radius:14px;padding:10px 14px;min-width:120px}
+.stat b{display:block;font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}.stat span{font-size:13px;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap;background:var(--soft)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}.dot.ok{background:var(--good)}.dot.bad{background:var(--gap)}
+.nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--edge)}
+.tabs{display:flex;gap:4px;overflow-x:auto;max-width:1280px;margin:0 auto;padding:8px max(4vw,16px);scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:none;text-decoration:none;color:var(--muted);font-weight:700;font-size:15px;padding:10px 14px;border-radius:10px;min-height:44px;display:flex;align-items:center}
+.tabs a:hover{color:var(--ink);background:var(--soft)}.tabs a[aria-current=page]{color:var(--bg);background:var(--ink)}
+section[data-view]{display:none}section[data-view].show{display:block}
+.intro{display:flex;justify-content:space-between;gap:16px;align-items:end;flex-wrap:wrap;margin-bottom:18px}.intro p{color:var(--muted);max-width:72ch;margin-top:6px}
+.card{background:var(--card);border:1.5px solid var(--edge);border-radius:16px}.pad{padding:18px 20px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;font-weight:700;background:var(--soft);border:1px solid var(--edge);border-radius:999px;padding:4px 10px;min-height:30px}
+button.chip:hover{border-color:var(--ink)}
+pre{margin:0;background:var(--code);color:var(--codeink);border-radius:12px;padding:14px 16px;overflow:auto;font:13px/1.6 "JetBrains Mono",ui-monospace,monospace;tab-size:2;white-space:pre-wrap;overflow-wrap:anywhere;scrollbar-width:none}
+pre::-webkit-scrollbar{display:none}
+.codewrap{position:relative}.copy{position:absolute;top:8px;right:8px;background:#232b35;color:#e6edf3;border:0;border-radius:8px;font-size:12px;font-weight:700;padding:6px 10px;min-height:32px}
+.muted{color:var(--muted)}.sm{font-size:14px}
+.btn{border:1.5px solid var(--edge);background:var(--soft);border-radius:11px;padding:10px 14px;font-weight:700;min-height:44px}.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.endpoint{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.endpoint code{font:600 15px "JetBrains Mono",monospace;background:var(--soft);border:1.5px solid var(--edge);border-radius:11px;padding:10px 14px}
+ol.steps{margin:8px 0 0;padding-left:22px}ol.steps li{margin:6px 0}
+.say{display:grid;gap:8px;margin-top:10px}.say div{background:var(--soft);border-radius:12px;padding:10px 14px;font-weight:500}
+/* atlas */
+.atlas{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:22px;align-items:start}
+.layers{display:grid;gap:8px}
+.layer{display:grid;grid-template-columns:220px minmax(0,1fr);gap:14px;align-items:center;text-align:left;border:2px solid transparent;border-radius:16px;padding:12px 16px;background:color-mix(in srgb,var(--c) 9%,var(--card));min-height:64px}
+.layer:hover{border-color:color-mix(in srgb,var(--c) 60%,transparent)}.layer[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,var(--card))}
+.layer .nm{font-weight:800;font-size:16px;line-height:1.2}.layer .nm small{display:block;font-weight:500;font-size:13px;color:var(--muted);margin-top:2px}
+.layer .ex{display:flex;flex-wrap:wrap;gap:5px}.layer .ex span{font-size:12.5px;font-weight:700;background:var(--card);border:1px solid color-mix(in srgb,var(--c) 40%,var(--edge));border-radius:8px;padding:3px 8px}
+.panel{position:sticky;top:80px;padding:20px;border-top:6px solid var(--c,var(--edge))}
+.panel h3{margin-bottom:8px}.panel p{margin:8px 0}.panel .k{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:14px}
+.filelink{display:block;font:600 13px "JetBrains Mono",monospace;margin:4px 0;color:var(--ink);text-decoration:underline;text-decoration-color:var(--edge);cursor:pointer;background:none;border:0;padding:0;text-align:left}
+/* trace */
+.trace{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px}
+.hops{display:grid;gap:6px;align-content:start}
+.hop{display:flex;gap:10px;align-items:flex-start;text-align:left;border:1.5px solid var(--edge);border-radius:12px;padding:9px 12px;background:var(--card)}
+.hop i{flex:none;width:24px;height:24px;border-radius:50%;background:var(--c);color:#fff;font:800 12px Figtree;display:grid;place-items:center;font-style:normal}
+.hop[aria-current=step]{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--card))}
+.hop span{font-weight:700;font-size:14px;line-height:1.3}
+.msg{display:grid;gap:12px}.msg .lbl{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.stepnav{display:flex;gap:8px;align-items:center;margin-top:8px}
+/* lab */
+.lab{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start}
+.form{display:grid;gap:12px}.form label{font-weight:700;font-size:14px;display:grid;gap:5px}
+.form input,.form select,textarea{font:inherit;padding:10px 12px;border-radius:11px;border:1.5px solid var(--edge);background:var(--card);color:var(--ink);width:100%}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toggle{display:inline-flex;background:var(--soft);border-radius:12px;padding:4px;gap:4px}.toggle button{border:0;background:transparent;border-radius:9px;padding:8px 12px;font-weight:700;min-height:40px}.toggle button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.meter{display:grid;gap:6px;margin:10px 0}.meter div{display:grid;grid-template-columns:150px 1fr 70px;gap:10px;align-items:center;font-size:14px;font-weight:700}
+.meter i{display:block;height:12px;border-radius:6px;background:var(--c)}.meter span{font-variant-numeric:tabular-nums;text-align:right}
+.rules{counter-reset:r;display:grid;gap:10px;margin-top:10px}.rules div{counter-increment:r;display:grid;grid-template-columns:34px 1fr;gap:10px}.rules div::before{content:counter(r);font-weight:800;font-size:15px;width:30px;height:30px;border-radius:50%;background:var(--soft);display:grid;place-items:center}
+/* tools */
+details.tool{border:1.5px solid var(--edge);border-radius:14px;background:var(--card);margin-bottom:10px}
+details.tool summary{list-style:none;cursor:pointer;padding:14px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}details.tool summary::-webkit-details-marker{display:none}
+details.tool summary b{font:700 15px "JetBrains Mono",monospace}details.tool .body{padding:0 18px 16px;display:grid;gap:10px}
+/* code */
+.code{display:grid;grid-template-columns:320px minmax(0,1fr);gap:20px;align-items:start}
+.files{display:grid;gap:4px;position:sticky;top:80px}
+.files button{text-align:left;border:1.5px solid transparent;background:transparent;border-radius:10px;padding:8px 10px}.files button:hover{background:var(--soft)}.files button[aria-current=true]{border-color:var(--ink)}
+.files b{display:block;font:600 13px "JetBrains Mono",monospace}.files span{font-size:13px;color:var(--muted)}
+.files h4{margin:12px 10px 2px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.src{counter-reset:ln}.src .l{display:block;padding-left:3.4em;text-indent:-3.4em}.src .l::before{counter-increment:ln;content:counter(ln);display:inline-block;width:2.6em;margin-right:.8em;text-align:right;color:#59636e}
+.src .c{color:#8b9cad;font-style:italic}.src .s{color:#a5d6a7}.src .kw{color:#c792ea}
+/* decisions, build, interview */
+.dec{display:grid;gap:14px}.dec .card{padding:18px 20px;display:grid;gap:8px}.dec .chosen{font-weight:700}
+.build{display:grid;gap:12px}
+.bstep{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:16px 18px}
+.bstep input{width:24px;height:24px;margin:4px 0 0 6px}.bstep h3{font-size:17px}.bstep p{margin-top:6px;color:var(--muted)}
+.bstep .ask{margin-top:8px;font-weight:600}
+.q{padding:16px 18px;display:grid;gap:10px}.q .rate{display:flex;gap:6px;flex-wrap:wrap}.q .rate button{border:1.5px solid var(--edge);background:var(--soft);border-radius:999px;padding:5px 12px;font-weight:700;font-size:13px;min-height:34px}.q .rate button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.note{font-size:14px;color:var(--muted);border-left:3px solid var(--edge);padding-left:12px}
+footer{color:var(--muted);font-size:14px}
+body:not([data-tab=start]) header .lead,body:not([data-tab=start]) header .stats{display:none}
+body:not([data-tab=start]) header h1{font-size:clamp(22px,2.4vw,30px)}
+body:not([data-tab=start]) header.band{padding-bottom:14px}
+@media (max-width:980px){.atlas,.trace,.lab,.code{grid-template-columns:1fr}.panel,.files{position:static}.layer{grid-template-columns:1fr}.top{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap top">
+  <div>
+    <span class="pill"><span class="dot" id="live-dot"></span><span id="live-text">checking the live server…</span></span>
+    <h1 style="margin-top:14px">Furnish: an MCP server that helps furnish a room, and how it is built</h1>
+    <p class="lead">A remote MCP server in TypeScript with OAuth and in-chat widgets. An AI assistant can turn a brief into a shortlist, search by exact size, material, period and stock, save and swap pieces in projects, cost a room and pull pictures for a mood board. This page is its mentor mode: every part of the build, explained from the real code.</p>
+  </div>
+  <div class="stats" id="stats">
+    <div class="stat"><b>9</b><span>tools</span></div>
+    <div class="stat"><b>526</b><span>pieces</span></div>
+    <div class="stat"><b>64</b><span>galleries &amp; makers</span></div>
+    <div class="stat"><b id="lines">–</b><span>lines of code</span></div>
+  </div>
+</div></header>
+
+<nav class="nav" aria-label="Sections"><div class="tabs" id="tabs">
+  <a href="#start">Start</a><a href="#map">The map</a><a href="#trace">Trace a request</a><a href="#lab">Tool lab</a><a href="#tools">The tools</a><a href="#code">The code</a><a href="#decisions">Decisions</a><a href="#build">Build it yourself</a><a href="#interview">Interview</a>
+</div></nav>
+
+<main>
+<!-- START -->
+<section data-view="start" class="band"><div class="wrap">
+  <div class="grid2">
+    <div class="card pad">
+      <h2>Try it in your assistant</h2>
+      <p class="muted" style="margin-top:8px">Add this address as a custom connector. You sign in on a Furnish page with a name and a role; no password, no email.</p>
+      <div class="endpoint"><code id="ep">https://iaos21-furnish.vercel.app/mcp</code><button class="btn" data-copy="#ep">Copy</button></div>
+      <h3 style="margin-top:18px">Claude</h3>
+      <ol class="steps"><li>Settings → Connectors → Add custom connector.</li><li>Name it Furnish, paste the address, Add.</li><li>Connect, sign in, Allow. Then ask away.</li></ol>
+      <h3 style="margin-top:14px">ChatGPT</h3>
+      <ol class="steps"><li>Settings → Apps → Advanced settings → turn on Developer mode.</li><li>Create an app with the address and OAuth.</li><li>In a chat, pick Furnish from the tools menu.</li></ol>
+      <p class="note" style="margin-top:14px">Every gallery, maker and piece is fictional and generated. Prices, exchange rates and shipping are demo estimates.</p>
+    </div>
+    <div class="card pad">
+      <h2>Things to say</h2>
+      <div class="say">
+        <div>Find me a walnut sideboard under 180 cm wide for under $4,000.</div>
+        <div>My client wants a mid-century living room, 4.2 by 5.5 metres, $15,000, warm woods and bouclé. Make a shortlist.</div>
+        <div>Save the suggested set to a project called Moreau loft, living room.</div>
+        <div>Swap the sideboard for something narrower in solid walnut, then give me the cost delivered to Belgium.</div>
+        <div>Compare those three sideboards for a wall of 175 cm.</div>
+        <div>Build a mood board for the Moreau loft living room.</div>
+        <div>(As a homeowner, with a photo) What would suit this room?</div>
+      </div>
+      <h3 style="margin-top:18px">What is inside</h3>
+      <ul class="sm" style="margin:8px 0 0;padding-left:20px;line-height:1.7">
+        <li><b>Two services.</b> A mock catalogue backend on its own deployment, and the MCP server that is its only private caller.</li>
+        <li><b>OAuth 2.1</b> with discovery, self-registration, PKCE, scopes, single-use codes and rotating refresh tokens.</li>
+        <li><b>Nine tools</b> named after a designer’s jobs, with answers sized for a context window.</li>
+        <li><b>An in-chat widget</b> for Claude and ChatGPT: cards with Save, and a project board.</li>
+        <li><b>An end-to-end test</b> that connects the way Claude does, against the live server.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<!-- MAP -->
+<section data-view="map" class="band"><div class="wrap">
+  <div class="intro"><div><h2>The map</h2><p>Ten layers from the person down to storage. Pick one to see what it does, which files hold it, why it is built this way, and what changes when it meets a real platform.</p></div></div>
+  <div class="atlas"><div class="layers" id="layers"></div><aside class="card panel" id="panel"></aside></div>
+</div></section>
+
+<!-- TRACE -->
+<section data-view="trace" class="band"><div class="wrap">
+  <div class="intro"><div><h2>Trace one request</h2><p>A real connection to the live server, recorded hop by hop: from the first refused knock to the cards in the chat. Signed values are masked. The arrow keys step through it.</p></div></div>
+  <div class="trace"><div class="hops" id="hops"></div><div><div class="card pad msg" id="msg"></div><div class="stepnav"><button class="btn" id="prev">← Back</button><button class="btn primary" id="next">Next →</button><span class="muted sm" id="pos"></span></div></div></div>
+</div></section>
+
+<!-- LAB -->
+<section data-view="lab" class="band"><div class="wrap">
+  <div class="intro"><div><h2>Tool lab</h2><p>The question every applicant gets: <b>“Find me a walnut sideboard under 180 cm wide for under $4,000.”</b> Change the filters and run them against the live catalogue. Compare a tool copied one to one from the API endpoint with the tool designed around the designer, and see exactly what the model would receive.</p></div></div>
+  <div class="lab">
+    <div class="card pad form" id="labform">
+      <label>Kind of piece <input name="category" value="sideboard"></label>
+      <label>Material <input name="materials" value="walnut"></label>
+      <div class="row2"><label>Max width <input name="wmax" type="number" value="180"></label><label>Units <select name="units"><option>cm</option><option>in</option></select></label></div>
+      <div class="row2"><label>Max price <input name="pmax" type="number" value="4000"></label><label>Currency <select name="currency"><option>USD</option><option>EUR</option><option>GBP</option></select></label></div>
+      <label>Period <input name="period" placeholder="e.g. mid-century"></label>
+      <button class="btn primary" id="run">Run it live</button>
+      <div class="chips"><button class="chip" data-preset="classic">The classic</button><button class="chip" data-preset="tight">Too tight</button><button class="chip" data-preset="inches">In inches</button><button class="chip" data-preset="typo">A word it does not know</button></div>
+    </div>
+    <div>
+      <div class="toggle" role="group" aria-label="View"><button aria-pressed="true" data-v="designed">Designed tool</button><button aria-pressed="false" data-v="raw">Copied from the endpoint</button></div>
+      <div class="meter" id="meter"></div>
+      <div class="codewrap"><pre id="labout">Press Run.</pre></div>
+      <p class="note" id="labnote" style="margin-top:10px"></p>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:22px">
+    <div class="card pad"><h3>Ten rules for tools a model uses well</h3><div class="rules">
+      <div>Name tools after the person’s job, not the endpoint: shortlist_for_room, not POST /pieces/query.</div>
+      <div>Write the description for the model choosing between tools: when to use it, when to use another, one worked example.</div>
+      <div>Accept the words people use and map them in code: credenza, inches, “solid walnut”, mid-century, €.</div>
+      <div>Make limits hard and enforced by the backend, so results always fit.</div>
+      <div>Never loosen a limit silently. Offer the near misses and say what each misses by.</div>
+      <div>Return a compact row per result with a stable id first, so the next call can act on it.</div>
+      <div>Keep pictures and raw numbers out of the model’s text; give them to the widget in _meta.</div>
+      <div>Default small: six results, a total and a cursor. Let the model ask for more.</div>
+      <div>Errors say what went wrong and what to do instead, with the valid options.</div>
+      <div>Group writes into one call that succeeds or fails as a whole.</div>
+    </div></div>
+    <div class="card pad"><h3>Your answer, in 3 to 5 sentences</h3><p class="muted sm" style="margin:6px 0 10px">Write it from memory first. It stays in this browser only.</p>
+      <textarea id="answer" rows="7" placeholder="I would design…"></textarea>
+      <button class="btn" id="reveal" style="margin-top:10px">Show what a strong answer covers</button>
+      <div id="strong" hidden style="margin-top:12px" class="sm">
+        <ul style="margin:0 0 10px;padding-left:20px;line-height:1.7"><li>One tool named for the job, with plain parameters: category, materials, width, price, currency.</li><li>Words normalised in code: credenza is a sideboard, walnut covers solid and veneer, inches convert.</li><li>Hard limits enforced by the backend, available pieces by default, a few results with a total and a cursor.</li><li>Compact rows with ids, converted prices and sizes; pictures to the widget, not the model.</li><li>When little fits: near misses with what each misses by, never a silent relaxation.</li></ul>
+        <p class="note">Our answer: I’d build one search_pieces tool the model fills from the request: category “sideboard” (credenza and buffet map to it in code), materials [“walnut”] matching solid and veneer unless the designer says otherwise, width max 180 in cm or inches, price max 4000 USD with listings in other currencies converted. The backend enforces every limit, defaults to pieces in stock or made to order, and returns six compact rows, each with a stable id, size, material, converted price and availability, plus a total and a cursor, about 500 tokens instead of 2,800. Pictures go to an in-chat card view through _meta, so the model never pays for them. If fewer than three fit, it returns the near misses and which single limit to loosen (“two more at 185 cm”), so the assistant asks the designer instead of quietly widening the search. The ids carry straight into compare_pieces, update_project and project_cost.</p>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<!-- TOOLS -->
+<section data-view="tools" class="band"><div class="wrap">
+  <div class="intro"><div><h2>The tools, as the model sees them</h2><p>Loaded live from the server: the name, the description and the input schema are all a model knows. Open one to read its schema.</p></div></div>
+  <div id="toollist"><p class="muted">Loading…</p></div>
+</div></section>
+
+<!-- CODE -->
+<section data-view="code" class="band"><div class="wrap">
+  <div class="intro"><div><h2>The code</h2><p>The deployed source, file by file. Comments in grey are written to teach: start with the entry file and follow the imports, or start with search.ts for the tool everyone asks about.</p></div></div>
+  <div class="code"><div class="files" id="files"></div><div><div class="intro" style="margin-bottom:10px"><div><h3 id="fname"></h3><p id="fabout"></p></div></div><pre class="src" id="src"></pre></div></div>
+</div></section>
+
+<!-- DECISIONS -->
+<section data-view="decisions" class="band"><div class="wrap">
+  <div class="intro"><div><h2>Decisions and trade-offs</h2><p>What was chosen, what else was possible, and what it costs. These are the conversations to have with a team before launch.</p></div></div>
+  <div class="dec" id="dec"></div>
+</div></section>
+
+<!-- BUILD -->
+<section data-view="build" class="band"><div class="wrap">
+  <div class="intro"><div><h2>Build it yourself</h2><p>Eight steps, each one layer of the map. Rebuild it from an empty folder, using these files as the answer key. Tick a step only when you can do the question at the bottom without looking.</p></div><span class="pill" id="buildprog"></span></div>
+  <div class="build" id="steps"></div>
+</div></section>
+
+<!-- INTERVIEW -->
+<section data-view="interview" class="band"><div class="wrap">
+  <div class="intro"><div><h2>Interview mode</h2><p>Answer out loud, as if to the founders, before you open the points. Rate yourself honestly; the shaky ones are tomorrow’s study.</p></div><span class="pill" id="iprog"></span></div>
+  <div class="build" id="qs"></div>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">A practice build by iAOS21. Not affiliated with any furniture platform. The catalogue is generated and fictional. MCP endpoint: <code>/mcp</code> · catalogue service: <a href="https://furnish-catalog.vercel.app/v1">furnish-catalog.vercel.app/v1</a></div></footer>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)]
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('furnish.' + k)) ?? d } catch { return d } }, set: (k, v) => localStorage.setItem('furnish.' + k, JSON.stringify(v)) }
+const ORIGIN = location.hostname === 'localhost' ? location.origin : 'https://iaos21-furnish.vercel.app'
+$('#ep').textContent = ORIGIN + '/mcp'
+
+// ── tabs ───────────────────────────────────────────────────────────────────
+function show() {
+  const id = (location.hash || '#start').slice(1)
+  document.body.dataset.tab = id
+  $$('section[data-view]').forEach((s) => s.classList.toggle('show', s.dataset.view === id))
+  $$('#tabs a').forEach((a) => (a.getAttribute('href') === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
+}
+addEventListener('hashchange', () => { show(); scrollTo({ top: 0 }) }); show()
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-copy]'); if (b) { navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy'), 1500) } })
+
+// ── live status ────────────────────────────────────────────────────────────
+Promise.all([fetch(ORIGIN + '/.well-known/oauth-protected-resource/mcp').then((r) => r.ok), fetch(ORIGIN + '/api/preview?list=1').then((r) => r.ok)]).then(([a, b]) => {
+  $('#live-dot').classList.add(a && b ? 'ok' : 'bad'); $('#live-text').textContent = a && b ? 'live: server, sign-in and catalogue answering' : 'part of the server is not answering'
+}).catch(() => { $('#live-dot').classList.add('bad'); $('#live-text').textContent = 'the live server did not answer' })
+
+// ── the map ────────────────────────────────────────────────────────────────
+const LAYERS = [
+  { id: 'person', c: '--person', name: 'The person', sub: 'designer, seller, homeowner', ex: ['a brief', 'a photo', '“under 180 cm”'],
+    what: 'Someone with a job to do: furnish a client’s living room inside a budget, find stock for a buyer, or make sense of their own room. They speak in their own words and units.',
+    why: 'Every tool is designed from here down. The question is never “what does the API have?” but “what is this person trying to get done, and what would they say?”',
+    real: 'Talk to five designers before launch. Their exact phrasings become the vocabulary map and the tool descriptions.', files: [], terms: ['workflow', 'brief', 'jobs to be done'] },
+  { id: 'assistant', c: '--assistant', name: 'The assistant', sub: 'Claude, ChatGPT, Gemini, Grok', ex: ['tool choice', 'context window', 'instructions'],
+    what: 'The model reads the server’s instructions and every tool’s name, description and schema, picks a tool and fills in the arguments. It never sees the code, only those words and the answers.',
+    why: 'The words are part of the product. Each description says when to use the tool, when to use another, and gives one worked example. Answers are compact because they eat the user’s context window.',
+    real: 'Test tool choice with real prompts on every host. Hosts differ in how they show widgets and how much of a result the model sees.', files: ['mcp/src/server.ts'], terms: ['tool selection', 'context window', 'server instructions', 'prompts'] },
+  { id: 'connection', c: '--connection', name: 'The connection', sub: 'MCP over Streamable HTTP', ex: ['/mcp', 'JSON-RPC 2.0', 'stateless'],
+    what: 'One HTTPS address, /mcp. Each request is a JSON-RPC message: initialize, tools/list, tools/call, resources/read. The server is stateless: any instance can answer any request, which suits serverless hosting.',
+    why: 'Stateless means no sessions to keep, so it scales by itself and survives cold starts. The SDK’s createMcpHandler serves both the 2025 protocol the hosts speak today and the newer 2026 one.',
+    real: 'Unchanged. Add rate limits per account, request logs and an uptime check.', files: ['mcp/src/entry.ts'], terms: ['Streamable HTTP', 'JSON-RPC', 'transport', 'protocol version'] },
+  { id: 'oauth', c: '--oauth', name: 'Sign-in', sub: 'OAuth 2.1', ex: ['discovery', 'self-registration', 'PKCE', 'scopes'],
+    what: 'The assistant finds the sign-in server by itself (a 401 points to metadata), registers itself, sends the person to a consent page, and trades a one-time code plus a PKCE secret for a token bound to /mcp.',
+    why: 'The person signs in on the platform’s own page; the assistant never sees a password. Scopes split looking from saving, and a person can allow only looking. Tokens are signed, so checking one needs no database call.',
+    real: 'The consent page becomes the platform’s real login. Keep this server as the OAuth front, or point the metadata at the platform’s own authorization server.', files: ['mcp/src/auth/oauth.ts', 'mcp/src/auth/tokens.ts', 'mcp/src/auth/pages.ts'], terms: ['protected resource metadata', 'dynamic client registration', 'client ID metadata document', 'PKCE', 'scope', 'refresh rotation'] },
+  { id: 'tools', c: '--tools', name: 'The tools', sub: 'nine, named for jobs', ex: ['shortlist_for_room', 'search_pieces', 'update_project'],
+    what: 'Nine tools in the order a designer meets them: shortlist, search, details, compare, list and open projects, update, cost, mood board. Each declares the scope it needs and whether it only reads.',
+    why: 'Designed around the workflow, not the endpoints. One update_project takes a list of changes, so “swap this and move that” is one call that succeeds or fails as a whole.',
+    real: 'Add tools only when a real workflow needs them. Watch which ones the models reach for and which they never call.', files: ['mcp/src/tools/types.ts', 'mcp/src/tools/search.ts', 'mcp/src/tools/shortlist.ts', 'mcp/src/tools/pieces.ts', 'mcp/src/tools/projects.ts'], terms: ['tool annotations', 'readOnlyHint', 'idempotent', 'atomic batch'] },
+  { id: 'shape', c: '--shape', name: 'Words and shapes', sub: 'vocabulary in, compact rows out', ex: ['credenza → sideboard', 'in → cm', '~490 tokens'],
+    what: 'On the way in, designer words become exact filters. On the way out, full records become compact rows: id, size, material, converted price, availability.',
+    why: 'Models are good at language and bad at guessing an API’s exact values. Doing the mapping in code makes results right every time, and errors list the valid options.',
+    real: 'Grow the vocabulary from real search logs. Keep one row shape across all tools so the model learns it once.', files: ['mcp/src/vocab.ts', 'mcp/src/shape.ts'], terms: ['normalisation', 'response shaping', 'pagination cursor', 'facets'] },
+  { id: 'widget', c: '--widget', name: 'The widget', sub: 'MCP Apps and ChatGPT Apps', ex: ['ui:// resource', '_meta', 'Save button'],
+    what: 'Tools that show things name a ui:// resource. The host loads that small page in a sandboxed frame and passes it the result. Cards for results, a board for projects.',
+    why: 'One page speaks both bridges: MCP Apps postMessage for Claude and others, window.openai for ChatGPT. Pictures travel in _meta, which the widget sees and the model does not.',
+    real: 'Replace the drawn images with the platform’s photos and add their image domain to the resource’s CSP.', files: ['mcp/src/widget/widget.html', 'mcp/src/server.ts'], terms: ['MCP Apps', 'ui:// resource', 'CSP', 'structuredContent', '_meta'] },
+  { id: 'client', c: '--catalog', name: 'The catalogue client', sub: 'the one door to data', ex: ['catalog.search()', 'service key', 'timeouts'],
+    what: 'A small typed HTTP client. Every tool reaches data through it, with a service key, an account header and an eight-second timeout.',
+    why: 'This is the seam. Swapping the mock for the real platform means rewriting this one file, and nothing above it changes.',
+    real: 'The platform’s backend engineer and this file meet here: auth between services, the real endpoints, and their pagination.', files: ['mcp/src/catalog.ts'], terms: ['service-to-service auth', 'adapter', 'timeout'] },
+  { id: 'catalog', c: '--catalog', name: 'The catalogue service', sub: 'the mock backend', ex: ['REST', '526 pieces', 'drawn images'],
+    what: 'A plain REST API on its own deployment: public reads for listings and images, private routes for accounts and projects behind the service key. 526 fictional pieces from 64 fictional sellers, generated the same way every time.',
+    why: 'Being scrappy without touching anyone’s codebase: the MCP server could be built and shown on day one, and the mock behaves like an ordinary backend, verbose answers included.',
+    real: 'Retire it once the real platform is connected, or keep it as the test double the end-to-end tests run against.', files: ['catalog/src/handler.ts', 'catalog/lib/catalog.ts', 'catalog/lib/images.ts', 'catalog/scripts/generate.mjs'], terms: ['mock service', 'test double', 'seeded data'] },
+  { id: 'storage', c: '--storage', name: 'Storage', sub: 'private blob store', ex: ['one document per project', 'ETag', 'all or nothing'],
+    what: 'Accounts and projects are JSON documents in a private Vercel Blob store. A project’s items live inside its one document.',
+    why: 'A batch of changes is one write, so it lands whole or not at all. Writes are conditional on the ETag, so two saves at once cannot overwrite each other.',
+    real: 'The platform’s own database. The batch rule then becomes a database transaction.', files: ['catalog/lib/db.ts', 'catalog/lib/changes.ts'], terms: ['optimistic concurrency', 'ETag', 'transaction'] },
+]
+const CROSS = { 'Security': 'Signed tokens bound to /mcp, scopes per tool, the account fixed per request, PKCE, single-use codes, rotating refresh tokens, a sealed service key, a strict sign-in page.', 'Errors': 'Every error tells the model what went wrong and what to do: valid categories, the project names that matched, which change in a batch failed. Nothing half-happens.', 'Context size': 'Six results by default, about 60 tokens a row, a total and a cursor. Pictures go to _meta. The raw backend answer is about six times larger.', 'Testing': 'An end-to-end test connects like Claude: discovery, registration, sign-in, every tool, the batch rule and token replay, against the live server.' }
+function renderMap() {
+  $('#layers').innerHTML = LAYERS.map((l) => `<button class="layer" style="--c:var(${l.c})" data-l="${l.id}" aria-pressed="false"><div class="nm">${esc(l.name)}<small>${esc(l.sub)}</small></div><div class="ex">${l.ex.map((x) => `<span>${esc(x)}</span>`).join('')}</div></button>`).join('')
+    + `<div class="card pad" style="margin-top:6px"><h3>Across every layer</h3>${Object.entries(CROSS).map(([k, v]) => `<p class="sm" style="margin-top:8px"><b>${k}.</b> ${esc(v)}</p>`).join('')}</div>`
+  const pick = (id) => {
+    const l = LAYERS.find((x) => x.id === id)
+    $$('.layer').forEach((b) => b.setAttribute('aria-pressed', b.dataset.l === id))
+    const p = $('#panel'); p.style.setProperty('--c', `var(${l.c})`)
+    p.innerHTML = `<h3>${esc(l.name)}</h3><p>${esc(l.what)}</p><div class="k">Why this way</div><p>${esc(l.why)}</p><div class="k">With a real platform</div><p>${esc(l.real)}</p>${l.files.length ? `<div class="k">Files</div>${l.files.map((f) => `<button class="filelink" data-file="${f}">${f}</button>`).join('')}` : ''}<div class="k">Terms</div><div class="chips">${l.terms.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</div>`
+  }
+  $('#layers').addEventListener('click', (e) => { const b = e.target.closest('.layer'); if (b) pick(b.dataset.l) })
+  pick('tools')
+}
+renderMap()
+document.addEventListener('click', (e) => { const f = e.target.closest('[data-file]'); if (f) { location.hash = '#code'; openFile(f.dataset.file) } })
+
+// ── trace ──────────────────────────────────────────────────────────────────
+const LC = { assistant: '--assistant', connection: '--connection', oauth: '--oauth', tools: '--tools', catalog: '--catalog', widget: '--widget' }
+let hops = [], at = 0
+fetch('trace.json').then((r) => r.json()).then((h) => { hops = h; renderHops(); step(0) })
+function renderHops() { $('#hops').innerHTML = hops.map((h, i) => `<button class="hop" style="--c:var(${LC[h.layer] || '--person'})" data-i="${i}"><i>${i + 1}</i><span>${esc(h.title)}</span></button>`).join('') }
+function step(i) {
+  at = Math.max(0, Math.min(hops.length - 1, i)); const h = hops[at]
+  $$('.hop').forEach((b) => (+b.dataset.i === at ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')))
+  $('#msg').style.borderTop = `6px solid var(${LC[h.layer] || '--person'})`
+  $('#msg').innerHTML = `<h3>${at + 1}. ${esc(h.title)}</h3><p>${esc(h.explain)}</p><div class="lbl">${h.request?.method ? 'Request' : 'In'}</div><pre>${esc(JSON.stringify(h.request, null, 2))}</pre><div class="lbl">${h.response?.status ? 'Response' : 'Out'}</div><pre>${esc(JSON.stringify(h.response, null, 2))}</pre>`
+  $('#pos').textContent = `${at + 1} of ${hops.length}`
+}
+$('#hops').addEventListener('click', (e) => { const b = e.target.closest('.hop'); if (b) step(+b.dataset.i) })
+$('#prev').onclick = () => step(at - 1); $('#next').onclick = () => step(at + 1)
+addEventListener('keydown', (e) => { if (!$('[data-view=trace]').classList.contains('show') || e.target.closest('input,textarea')) return; if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); step(at + 1) } if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); step(at - 1) } })
+
+// ── lab ────────────────────────────────────────────────────────────────────
+let lab = null, view = 'designed'
+const PRESETS = { classic: { category: 'sideboard', materials: 'walnut', wmax: 180, units: 'cm', pmax: 4000, currency: 'USD', period: '' }, tight: { category: 'credenza', materials: 'solid walnut', wmax: 160, units: 'cm', pmax: 2000, currency: 'USD', period: '' }, inches: { category: 'buffet', materials: 'walnut', wmax: 70, units: 'in', pmax: 4000, currency: 'USD', period: 'mid-century' }, typo: { category: 'credenzza', materials: 'walnut', wmax: 180, units: 'cm', pmax: 4000, currency: 'USD', period: '' } }
+function fakeForm() { const fd = new FormData(); $$('#labform [name]').forEach((el) => fd.set(el.name, el.value)); return fd }
+async function runLab() {
+  const f = Object.fromEntries(fakeForm())
+  const a = { category: f.category || undefined, materials: f.materials ? f.materials.split(',').map((s) => s.trim()).filter(Boolean) : undefined, width: f.wmax ? { max: +f.wmax } : undefined, units: f.units, price: f.pmax ? { max: +f.pmax } : undefined, currency: f.currency, period: f.period ? [f.period] : undefined }
+  $('#labout').textContent = 'Running against the live catalogue…'
+  const r = await fetch(`${ORIGIN}/api/preview?tool=search_pieces&raw=1&args=${encodeURIComponent(JSON.stringify(a))}`).then((x) => x.json()).catch(() => null)
+  if (!r) { $('#labout').textContent = 'The server did not answer.'; return }
+  lab = { r, a }; paint()
+}
+function paint() {
+  if (!lab) return
+  const { r, a } = lab
+  const designed = (() => { try { return JSON.stringify(JSON.parse(r.model_sees), null, 2) } catch { return r.model_sees } })()
+  const raw = r.raw_backend ? JSON.stringify(r.raw_backend, null, 2) : '(no backend call: the tool stopped at the input)'
+  $('#labout').textContent = view === 'designed' ? `// tools/call search_pieces ${JSON.stringify(a)}\n${designed}` : `// GET /v1/pieces?category=${a.category}&material=${(a.materials || []).join(',')}&width_max=${a.width?.max ?? ''}&price_max=${a.price?.max ?? ''}\n${raw}`
+  const max = Math.max(r.tokens_approx, r.raw_tokens_approx || 0, 1)
+  $('#meter').innerHTML = `<div><span style="text-align:left">Designed tool</span><i style="--c:var(--shape);width:${(r.tokens_approx / max) * 100}%"></i><span>${r.tokens_approx}</span></div>` + (r.raw_tokens_approx ? `<div><span style="text-align:left">Endpoint copy</span><i style="--c:var(--gap);width:${(r.raw_tokens_approx / max) * 100}%"></i><span>${r.raw_tokens_approx}</span></div>` : '')
+  const s = (() => { try { return JSON.parse(r.model_sees) } catch { return {} } })()
+  $('#labnote').textContent = r.isError ? 'The tool refused the input and said why, with the valid options, so the model can fix it in one more step. A copied endpoint would have silently returned nothing.'
+    : view === 'raw' ? `The endpoint copy hands the model ${r.raw_backend?.items?.length ?? 0} full records: categories as the backend spells them (a “credenza” or “buffet” finds nothing), prices in each seller’s own currency, every field, and no help when little fits.`
+    : s.near_misses ? 'Nothing met every limit, so the tool says so plainly and offers near misses with what each misses by. The model asks before widening the search.'
+    : `Approximate tokens: the designed answer is ${Math.round((r.raw_tokens_approx || r.tokens_approx) / r.tokens_approx)}× smaller and already says how each limit was understood.`
+}
+$('#run').onclick = runLab
+$$('[data-preset]').forEach((b) => (b.onclick = () => { const p = PRESETS[b.dataset.preset]; $$('#labform [name]').forEach((el) => (el.value = p[el.name] ?? '')); runLab() }))
+$$('.toggle button').forEach((b) => (b.onclick = () => { view = b.dataset.v; $$('.toggle button').forEach((x) => x.setAttribute('aria-pressed', x === b)); paint() }))
+$('#answer').value = store.get('answer', ''); $('#answer').oninput = (e) => store.set('answer', e.target.value)
+$('#reveal').onclick = () => { $('#strong').hidden = false; $('#reveal').hidden = true }
+
+// ── tools ──────────────────────────────────────────────────────────────────
+fetch(ORIGIN + '/api/preview?list=1').then((r) => r.json()).then(({ tools }) => {
+  $('#toollist').innerHTML = tools.map((t) => `<details class="tool"><summary><b>${esc(t.name)}</b><span class="pill">${esc(t.scope)}</span>${t.annotations.readOnlyHint ? '<span class="pill">read only</span>' : '<span class="pill" style="background:color-mix(in srgb,var(--warn) 20%,var(--soft))">writes</span>'}${t.widget ? '<span class="pill">widget</span>' : ''}<span class="muted sm" style="flex-basis:100%">${esc(t.description)}</span></summary><div class="body"><div class="codewrap"><pre>${esc(JSON.stringify(t.inputSchema, null, 2))}</pre></div></div></details>`).join('')
+}).catch(() => { $('#toollist').innerHTML = '<p class="muted">The server did not answer.</p>' })
+
+// ── code ───────────────────────────────────────────────────────────────────
+let files = []
+const hl = (code) => esc(code).split('\n').map((ln) => {
+  let h = ln.replace(/(&quot;|'|`)(?:(?!\1).)*\1/g, (m) => `<span class="s">${m}</span>`)
+  h = h.replace(/\b(import|export|from|const|let|async|await|return|function|if|else|for|throw|new|interface|type|class|try|catch)\b(?![^<]*>)/g, '<span class="kw">$1</span>')
+  h = h.replace(/(^|\s)(\/\/.*)$/, (m, a, b) => `${a}<span class="c">${b.replace(/<[^>]+>/g, '')}</span>`).replace(/^(\s*)(\/\*.*|\*.*|&lt;!--.*)$/, '$1<span class="c">$2</span>')
+  return `<span class="l">${h || ' '}</span>`
+}).join('')
+function openFile(path) {
+  const f = files.find((x) => x.path === path) || files[0]; if (!f) return
+  $$('#files button').forEach((b) => b.setAttribute('aria-current', b.dataset.p === f.path))
+  $('#fname').textContent = f.path; $('#fabout').textContent = `${f.about} ${f.lines} lines.`
+  $('#src').innerHTML = hl(f.code)
+}
+fetch('source.json').then((r) => r.json()).then((list) => {
+  files = list; $('#lines').textContent = list.reduce((n, f) => n + f.lines, 0).toLocaleString('en-US')
+  const groups = {}; list.forEach((f) => (groups[f.service] ??= []).push(f))
+  $('#files').innerHTML = Object.entries(groups).map(([g, fs]) => `<h4>${esc(g)}</h4>${fs.map((f) => `<button data-p="${f.path}"><b>${esc(f.path.replace(/^(mcp|catalog)\//, ''))}</b><span>${esc(f.about)}</span></button>`).join('')}`).join('')
+  $('#files').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) openFile(b.dataset.p) })
+  openFile('mcp/src/tools/search.ts')
+})
+
+// ── decisions ──────────────────────────────────────────────────────────────
+const DEC = [
+  ['Tools shaped like jobs, not endpoints', 'Nine tools a designer would recognise, including a shortlist from a brief and one batch update for projects.', 'One tool per endpoint: create_project, add_item, remove_item, get_items…', 'Fewer, clearer choices for the model; multi-step edits cannot half-happen.', 'Each tool does more inside, so it needs its own tests.'],
+  ['Never loosen a limit silently', 'Return what fits; when little does, list near misses and which single limit to loosen.', 'Auto-widen the search when nothing fits.', 'The designer’s 180 cm wall is a fact, not a preference. The assistant asks instead of guessing.', 'Up to eight extra backend searches when results are thin.'],
+  ['Pictures in _meta, not in the model’s text', 'Image links and raw numbers go to the widget; the model gets compact text.', 'Put everything in the text result.', 'About six times fewer tokens per search, and the widget still shows everything.', 'Hosts without widgets show no pictures unless the model asks get_pieces for links.'],
+  ['A separate mock backend', 'The catalogue is its own service with its own deployment; the MCP server only talks to it over HTTP.', 'Fake data inside the MCP server.', 'The seam to the real platform is one file. The mock behaves like a real backend, verbose answers and all.', 'Two deployments and one more network hop.'],
+  ['Stateless signed tokens', 'Codes, access and refresh tokens are HMAC-signed and self-contained; single use is enforced by a small “used” marker.', 'Store every token in a database.', 'No database call on each MCP request; works on any serverless instance.', 'An access token cannot be withdrawn early, so it lives one hour. A key rotation signs everyone out.'],
+  ['Self-registration and client metadata URLs', 'Clients register themselves (RFC 7591) or present an https client-metadata URL as their id.', 'Hand-made client ids per host.', 'Claude, ChatGPT and the MCP Inspector connect with no setup.', 'Anyone can register a client, so consent on the sign-in page is the gate.'],
+  ['One document per project, conditional writes', 'A project and its items are one JSON document, saved only if its ETag is unchanged.', 'A database function or a transaction.', 'All-or-nothing batches and safe concurrent saves with no database server to run.', 'Fine for a demo’s volume. A real platform does this with a transaction.'],
+  ['Demo sign-in', 'A name and a role, no password, remembered on the browser for 30 days.', 'Email links or a real identity provider.', 'Anyone can try it in two minutes, and the OAuth flow around it is the real thing.', 'Not an identity. The platform’s real login replaces the page, not the flow.'],
+  ['Official SDK v2', 'The MCP TypeScript SDK v2 with Zod schemas and createMcpHandler.', 'mcp-use, which Manufact deploys.', 'Learning the protocol underneath first; this code ports to mcp-use with the same tool definitions.', 'Hosting and directory publishing are done by hand here.'],
+  ['Drawn images', 'Each piece gets three vector drawings at its true proportions and colours.', 'Stock photos or generated images.', 'No licences, no paid runs, sharp at any size, honest about being fictional.', 'They look like drawings, not photographs.'],
+]
+$('#dec').innerHTML = DEC.map(([t, c, alt, why, cost]) => `<div class="card"><h3>${esc(t)}</h3><p class="chosen">${esc(c)}</p><p class="sm"><b>Instead of:</b> ${esc(alt)}</p><p class="sm"><b>Because:</b> ${esc(why)}</p><p class="sm muted"><b>It costs:</b> ${esc(cost)}</p></div>`).join('')
+
+// ── build it yourself ──────────────────────────────────────────────────────
+const STEPS = [
+  ['Make the catalogue', 'Write a seeded generator for sellers and pieces with real-world spread: dimensions per category, currencies per city, vintage and new, a few pieces placed right around the example limits.', 'catalog/scripts/generate.mjs', 'Why must the generator be seeded?'],
+  ['Serve it as a REST API', 'One handler: search with filters, sort, offset and facets; a piece by id; drawn images; private account and project routes behind a service key.', 'catalog/src/handler.ts, catalog/lib/catalog.ts', 'Which routes are public, which are private, and why?'],
+  ['Hello, MCP', 'An McpServer with one tool, served by createMcpHandler on /mcp. Call it with the MCP Inspector.', 'mcp/src/server.ts, mcp/src/entry.ts', 'What is in a tools/list answer, and which part does the model read?'],
+  ['Design the search tool', 'Zod schema in the designer’s words, the vocabulary map, compact rows, a cursor, near misses, errors that teach.', 'mcp/src/tools/search.ts, mcp/src/vocab.ts, mcp/src/shape.ts', 'Answer the sideboard question in five sentences without looking.'],
+  ['Deploy it remotely', 'Bundle each service to one file, deploy both, check the live address serves the new build.', 'scripts/bundle.mjs, scripts/deploy.sh', 'Why is a stateless server easier to host?'],
+  ['Add OAuth', 'A 401 with resource metadata, authorization-server metadata, registration, a consent page, PKCE, the token exchange, refresh rotation.', 'mcp/src/auth/oauth.ts, mcp/src/auth/tokens.ts', 'Walk through the six steps from 401 to token, and say what PKCE protects against.'],
+  ['Projects that cannot half-change', 'One update tool with a list of changes; the backend applies them in memory and saves once, only if nothing changed in between.', 'mcp/src/tools/projects.ts, catalog/lib/changes.ts, catalog/lib/db.ts', 'What happens if the second of three changes is wrong?'],
+  ['The widget and the test', 'One HTML page for both widget bridges, registered as a ui:// resource; an end-to-end test that connects like Claude.', 'mcp/src/widget/widget.html, mcp/test/e2e.test.ts', 'Why do the pictures go in _meta?'],
+]
+const done = store.get('steps', {})
+function renderSteps() {
+  $('#steps').innerHTML = STEPS.map(([t, d, f, q], i) => `<div class="card bstep"><input type="checkbox" data-s="${i}" ${done[i] ? 'checked' : ''} aria-label="Done: ${esc(t)}"><div><h3>${i + 1}. ${esc(t)}</h3><p>${esc(d)}</p><p class="sm" style="font-family:'JetBrains Mono',monospace">${f.split(', ').map((x) => `<button class="filelink" style="display:inline;margin-right:10px" data-file="${x.trim()}">${esc(x.trim())}</button>`).join('')}</p><p class="ask">Explain it back: ${esc(q)}</p></div></div>`).join('')
+  $('#buildprog').textContent = `${Object.values(done).filter(Boolean).length} of ${STEPS.length} done`
+}
+renderSteps()
+$('#steps').addEventListener('change', (e) => { const c = e.target.closest('[data-s]'); if (c) { done[c.dataset.s] = c.checked; store.set('steps', done); renderSteps() } })
+
+// ── interview ──────────────────────────────────────────────────────────────
+const QS = [
+  ['How would you design a tool for “walnut sideboard under 180 cm wide for under $4,000”?', ['one job-shaped tool, structured parameters', 'vocabulary in code: credenza, inches, veneer', 'hard limits, available by default, small pages', 'compact rows with ids; pictures to the widget', 'near misses instead of silent relaxing']],
+  ['Walk me through how Claude connects to a remote MCP server with OAuth.', ['401 with resource_metadata', 'protected-resource and authorization-server metadata', 'dynamic registration or a metadata URL', 'authorize with PKCE, consent, code', 'token bound to the resource; refresh rotates']],
+  ['How do you keep responses inside an LLM’s context window?', ['default limit with a total and a cursor', 'compact rows, one shape everywhere', 'details on request (get_pieces)', 'big things in _meta or resources', 'measure it: tokens per call']],
+  ['A designer says “swap the sideboard and move the rug to the bedroom”. What happens?', ['one update_project call with two changes', 'validated together, applied in memory', 'one conditional write', 'any bad change: nothing saved, a clear error', 'new totals back']],
+  ['How does the model choose between your tools?', ['names and descriptions are the interface', 'each description says when to use another tool', 'one worked example in the description', 'server instructions describe the flow', 'test with real prompts on each host']],
+  ['What changes when you connect to our real backend?', ['the catalogue client file', 'service auth between the two', 'real pagination and errors mapped', 'login page replaced by yours', 'the mock stays as a test double']],
+  ['What would you build in week one, and what by week six?', ['week 1: search on a mock, remote, in Claude', 'then OAuth and projects', 'widgets, costs, images', 'evals on tool choice', 'directory listings, monitoring, launch']],
+  ['How would you test this?', ['end to end like a real client', 'error paths and permissions', 'batch atomicity and token replay', 'evals: prompts to expected tool calls', 'run against production after each deploy']],
+  ['What are the security risks of an MCP server like this?', ['tokens bound to one resource', 'scopes per tool, least privilege', 'the account fixed per request', 'prompt injection through listing text', 'no secrets in responses, sandboxed widget']],
+  ['Why stateless, and what does it cost you?', ['any instance answers any request', 'no session store, scales by itself', 'signed tokens need no lookups', 'cannot revoke an access token early', 'short access lifetime as the trade']],
+]
+const rated = store.get('rated', {})
+function renderQs() {
+  $('#qs').innerHTML = QS.map(([q, pts], i) => `<div class="card q"><h3>${i + 1}. ${esc(q)}</h3><details><summary class="muted sm" style="cursor:pointer">Show the points</summary><ul class="sm" style="margin:8px 0 0;padding-left:20px;line-height:1.7">${pts.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></details><div class="rate">${['shaky', 'okay', 'solid'].map((r) => `<button data-q="${i}" data-r="${r}" aria-pressed="${rated[i] === r}">${r}</button>`).join('')}</div></div>`).join('')
+  const n = Object.values(rated); $('#iprog').textContent = `${n.filter((x) => x === 'solid').length} solid · ${n.filter((x) => x === 'shaky').length} shaky`
+}
+renderQs()
+$('#qs').addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (b) { rated[b.dataset.q] = b.dataset.r; store.set('rated', rated); renderQs() } })
+</script>
+</body>
+</html>
